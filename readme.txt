@@ -4,7 +4,7 @@ Tags: monitoring, backups, updates, security, fleet
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -141,6 +141,9 @@ No. Clockwork Renegade does not execute arbitrary remote code or eval(). All upd
 == Changelog ==
 
 = Unreleased =
+
+= 1.2.2 - 2026-12-23 =
+* Fix: Keep refreshed `update_plugins` and `update_themes` site transients intact on sites with a persistent object cache (Memcached or Redis drop-in). `TransientRefresher` now re-reads both keys from the shared cache (`wp_cache_get(..., true)`) instead of calling `wp_cache_delete()`, which previously deleted the freshly populated lists and caused `/plugins` and `/snapshot` to report zero available updates.
 
 = 1.2.1 - 2026-11-23 =
 * Fix: Eliminate false-positive `php_handler_in_uploads` findings on plugin hardening `.htaccess` and `.user.ini` blocks (`SetHandler none`, `SetHandler default-handler`, `AddHandler cgi-script` paired with `Options -ExecCGI`, static `ForceType text/plain` / `application/octet-stream`, `auto_prepend_file = none`, `engine = Off`, and comments) while continuing to flag executable handlers (`application/x-httpd-php*`, `proxy:fcgi:...`, `cgi-script` without `-ExecCGI`, `server-parsed`, `Action`, non-empty `auto_prepend_file` / `auto_append_file`, and `engine = On`).
