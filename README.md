@@ -33,6 +33,10 @@ The full changelog is in [`readme.txt`](readme.txt) (`== Changelog ==`).
 
 ### Unreleased
 
+### 1.2.2 (2026-12-23)
+
+- Fix: Keep refreshed `update_plugins` and `update_themes` site transients intact on sites with a persistent object cache (Memcached/Redis drop-in) by re-reading them with `wp_cache_get(..., true)` instead of calling `wp_cache_delete()`.
+
 ### 1.2.1 (2026-11-23)
 
 - Fix: Eliminate false-positive `php_handler_in_uploads` and `php_in_uploads` malware scan findings on plugin hardening `.htaccess` / `.user.ini` rules, static status-header / plain-text `index.php` stubs, and `<?php die(); ?>`-guarded plain-text log files.
