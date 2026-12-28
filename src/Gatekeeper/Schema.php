@@ -15,11 +15,13 @@ namespace ClockworkRenegade\Gatekeeper;
  */
 class Schema
 {
-    public const SCHEMA_VERSION = 2;
+    public const SCHEMA_VERSION = 3;
 
     public const VERSION_OPTION = 'clockwork_renegade_gatekeeper_schema_version';
 
     public const TABLE_SUFFIX = 'clockwork_lockouts';
+
+    public const LOG_TABLE_SUFFIX = 'clockwork_lockout_log';
 
     public static function tableName(): string
     {
@@ -28,6 +30,15 @@ class Schema
         $prefix = is_multisite() && ! empty($wpdb->base_prefix) ? $wpdb->base_prefix : $wpdb->prefix;
 
         return $prefix . self::TABLE_SUFFIX;
+    }
+
+    public static function logTableName(): string
+    {
+        global $wpdb;
+
+        $prefix = is_multisite() && ! empty($wpdb->base_prefix) ? $wpdb->base_prefix : $wpdb->prefix;
+
+        return $prefix . self::LOG_TABLE_SUFFIX;
     }
 
     public static function ensureInstalled(): void
@@ -52,6 +63,7 @@ class Schema
         global $wpdb;
 
         $table = self::tableName();
+        $logTable = self::logTableName();
         $charsetCollate = $wpdb->get_charset_collate();
 
         $sql = "CREATE TABLE {$table} (
@@ -68,11 +80,30 @@ class Schema
             KEY idx_unlock_at (unlock_at)
         ) {$charsetCollate};";
 
+        $logSql = "CREATE TABLE {$logTable} (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            ip VARCHAR(45) NOT NULL,
+            bucket VARCHAR(45) NOT NULL,
+            username VARCHAR(191) NOT NULL DEFAULT '',
+            gateway VARCHAR(32) NOT NULL DEFAULT 'wp-login',
+            lockouts_count INT UNSIGNED NOT NULL DEFAULT 1,
+            duration_seconds INT UNSIGNED NOT NULL DEFAULT 0,
+            blocked_attempts INT UNSIGNED NOT NULL DEFAULT 0,
+            locked_at DATETIME NOT NULL,
+            unlock_at DATETIME NOT NULL,
+            last_blocked_at DATETIME NULL,
+            PRIMARY KEY  (id),
+            KEY idx_locked_at (locked_at),
+            KEY idx_bucket_locked (bucket, locked_at),
+            KEY idx_ip_locked (ip, locked_at)
+        ) {$charsetCollate};";
+
         if (file_exists(ABSPATH . 'wp-admin/includes/upgrade.php')) {
             require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         }
         if (function_exists('dbDelta')) {
             dbDelta($sql);
+            dbDelta($logSql);
         }
     }
 

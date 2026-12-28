@@ -33,6 +33,10 @@ The full changelog is in [`readme.txt`](readme.txt) (`== Changelog ==`).
 
 ### Unreleased
 
+### 1.3.0 (2026-12-28)
+
+- Feature: Added persistent Gatekeeper Lockout Log (`wp_clockwork_lockout_log`) on **Clockwork → Advanced → Gatekeeper**, showing recent lockouts (IP, attempted username, gateway, lockout # and duration, and blocked retry count) with 24h/7d/30d stats, filtering, pagination, and auto-pruning (30 days / 1,000 entries).
+
 ### 1.2.2 (2026-12-23)
 
 - Fix: Keep refreshed `update_plugins` and `update_themes` site transients intact on sites with a persistent object cache (Memcached/Redis drop-in) by re-reading them with `wp_cache_get(..., true)` instead of calling `wp_cache_delete()`.

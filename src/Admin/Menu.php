@@ -50,6 +50,7 @@ class Menu
         add_action('admin_post_clockwork_gatekeeper_save_settings', [\ClockworkRenegade\Admin\Pages\AdvancedPage::class, 'handleSaveGatekeeper']);
         add_action('admin_post_clockwork_gatekeeper_unlock_ip', [\ClockworkRenegade\Admin\Pages\AdvancedPage::class, 'handleUnlockIp']);
         add_action('admin_post_clockwork_gatekeeper_unlock_all', [\ClockworkRenegade\Admin\Pages\AdvancedPage::class, 'handleUnlockAll']);
+        add_action('admin_post_clockwork_gatekeeper_clear_log', [\ClockworkRenegade\Admin\Pages\AdvancedPage::class, 'handleClearGatekeeperLog']);
         add_action('admin_post_clockwork_flush_cache', [\ClockworkRenegade\Admin\Pages\AdvancedPage::class, 'handleFlushCache']);
 
         ConnectionPage::registerAjax();

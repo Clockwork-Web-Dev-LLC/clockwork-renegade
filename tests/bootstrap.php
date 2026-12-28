@@ -1909,4 +1909,11 @@ if (! function_exists('remove_action')) {
         return $removed;
     }
 }
+if (! function_exists('wp_doing_ajax')) {
+    function wp_doing_ajax(): bool
+    {
+        return ! empty($GLOBALS['wp_test_doing_ajax']);
+    }
+}
+
 // ===== end plugins-b stubs =====

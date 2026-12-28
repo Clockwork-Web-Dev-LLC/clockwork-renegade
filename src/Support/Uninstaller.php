@@ -143,6 +143,7 @@ class Uninstaller
             [
                 ResourceSchema::tableName(),
                 GatekeeperSchema::tableName(),
+                GatekeeperSchema::logTableName(),
             ],
             GatekeeperSchema::legacySiteTables()
         )));

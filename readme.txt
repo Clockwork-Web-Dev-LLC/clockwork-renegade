@@ -4,7 +4,7 @@ Tags: monitoring, backups, updates, security, fleet
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.2.2
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -141,6 +141,9 @@ No. Clockwork Renegade does not execute arbitrary remote code or eval(). All upd
 == Changelog ==
 
 = Unreleased =
+
+= 1.3.0 - 2026-12-28 =
+* Feature: Added persistent Gatekeeper Lockout Log (`wp_clockwork_lockout_log`) under **Clockwork → Advanced → Gatekeeper** showing recent lockouts (date, IP address, attempted username, gateway, lockout count & duration, and blocked retries while locked) with 24h/7d/30d summary counts, search filter, pagination, Clear Log action, and automatic 30-day / 1,000-row retention.
 
 = 1.2.2 - 2026-12-23 =
 * Fix: Keep refreshed `update_plugins` and `update_themes` site transients intact on sites with a persistent object cache (Memcached or Redis drop-in). `TransientRefresher` now re-reads both keys from the shared cache (`wp_cache_get(..., true)`) instead of calling `wp_cache_delete()`, which previously deleted the freshly populated lists and caused `/plugins` and `/snapshot` to report zero available updates.

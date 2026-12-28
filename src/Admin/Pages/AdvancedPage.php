@@ -5,6 +5,7 @@ namespace ClockworkRenegade\Admin\Pages;
 use ClockworkRenegade\Admin\Layout;
 use ClockworkRenegade\Admin\Menu;
 use ClockworkRenegade\Gatekeeper\ClientIp as GatekeeperClientIp;
+use ClockworkRenegade\Gatekeeper\LockoutLog as GatekeeperLockoutLog;
 use ClockworkRenegade\Gatekeeper\Settings as GatekeeperSettings;
 use ClockworkRenegade\Gatekeeper\Store as GatekeeperStore;
 use ClockworkRenegade\WhiteLabel\WhiteLabel;
@@ -101,6 +102,15 @@ class AdvancedPage
         $saved = isset($_GET['saved']) && $_GET['saved'] === '1';
         $unlocked = isset($_GET['unlocked']) ? sanitize_text_field((string) $_GET['unlocked']) : null;
         $unlockedAll = isset($_GET['unlocked_all']) && $_GET['unlocked_all'] === '1';
+        $logCleared = isset($_GET['log_cleared']) && $_GET['log_cleared'] === '1';
+        $logSearch = isset($_GET['log_search']) ? trim(sanitize_text_field((string) wp_unslash($_GET['log_search']))) : '';
+        $logPage = isset($_GET['log_page']) ? max(1, (int) $_GET['log_page']) : 1;
+        $logPerPage = 25;
+        $logStats = GatekeeperLockoutLog::stats();
+        $logTotal = GatekeeperLockoutLog::totalCount($logSearch);
+        $logTotalPages = max(1, (int) ceil($logTotal / $logPerPage));
+        $logPage = min($logPage, $logTotalPages);
+        $logEntries = GatekeeperLockoutLog::recent($logPerPage, ($logPage - 1) * $logPerPage, $logSearch);
 
         $headline = $settings['headline'] ?? 'Too many failed login attempts';
         $body = $settings['body'] ?? 'Please wait {duration} before trying again.';
@@ -176,6 +186,12 @@ class AdvancedPage
         <?php if ($unlockedAll) : ?>
             <div class="notice notice-success is-dismissible" style="margin: 0 0 20px 0; border-radius: 6px;">
                 <p><?php esc_html_e('All active IP lockouts have been cleared.', 'clockwork-renegade'); ?></p>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($logCleared) : ?>
+            <div class="notice notice-success is-dismissible" style="margin: 0 0 20px 0; border-radius: 6px;">
+                <p><?php esc_html_e('Gatekeeper lockout log has been cleared.', 'clockwork-renegade'); ?></p>
             </div>
         <?php endif; ?>
 
@@ -255,6 +271,96 @@ class AdvancedPage
                             <?php endforeach; ?>
                         </tbody>
                     </table>
+                <?php endif; ?>
+            </div>
+
+            <!-- Lockout Log Panel -->
+            <div class="clockwork-card" style="padding: 24px; background:#fff; border: 1px solid var(--cwk-border); border-radius:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+                    <div>
+                        <h2 style="font-size:16px; font-weight:600; margin:0 0 4px 0; color:var(--cwk-text);">
+                            <?php esc_html_e('Lockout Log', 'clockwork-renegade'); ?>
+                            <span style="font-size:12px; font-weight:500; background:#f1f5f9; padding:2px 8px; border-radius:12px; margin-left:8px; color:#475569;">
+                                <?php echo (int) $logTotal; ?>
+                            </span>
+                        </h2>
+                        <p style="margin:0; font-size:13px; color:var(--cwk-text-muted);">
+                            <?php esc_html_e('Recent login lockouts and blocked retry attempts (retained up to 30 days / 1,000 entries).', 'clockwork-renegade'); ?>
+                        </p>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" style="display:flex; align-items:center; gap:6px;">
+                            <input type="hidden" name="page" value="<?php echo esc_attr(self::SLUG); ?>" />
+                            <input type="hidden" name="tab" value="gatekeeper" />
+                            <input type="search" name="log_search" value="<?php echo esc_attr($logSearch); ?>" placeholder="<?php echo esc_attr__('Filter IP, username, or gateway…', 'clockwork-renegade'); ?>" class="regular-text" style="width:220px;" />
+                            <button type="submit" class="button"><?php esc_html_e('Filter', 'clockwork-renegade'); ?></button>
+                            <?php if ($logSearch !== '') : ?>
+                                <a href="<?php echo esc_url(add_query_arg(['page' => self::SLUG, 'tab' => 'gatekeeper'], admin_url('admin.php'))); ?>" class="button"><?php esc_html_e('Reset', 'clockwork-renegade'); ?></a>
+                            <?php endif; ?>
+                        </form>
+                        <?php if ($isAgency && ($logTotal > 0 || $logStats['last_30d'] > 0)) : ?>
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return confirm('<?php echo esc_js(__('Clear the Gatekeeper lockout log? Active lockouts will remain in place.', 'clockwork-renegade')); ?>');">
+                                <?php wp_nonce_field('clockwork_gatekeeper_clear_log'); ?>
+                                <input type="hidden" name="action" value="clockwork_gatekeeper_clear_log" />
+                                <button type="submit" class="button button-secondary"><?php esc_html_e('Clear Log', 'clockwork-renegade'); ?></button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <div style="display:flex; gap:20px; flex-wrap:wrap; margin:0 0 14px 0; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; font-size:13px; color:#334155;">
+                    <span><strong><?php esc_html_e('Last 24h:', 'clockwork-renegade'); ?></strong> <?php echo esc_html(sprintf(__('%1$d lockouts (%2$d blocked retries)', 'clockwork-renegade'), (int) $logStats['last_24h'], (int) $logStats['blocked_retries_24h'])); ?></span>
+                    <span><strong><?php esc_html_e('Last 7d:', 'clockwork-renegade'); ?></strong> <?php echo (int) $logStats['last_7d']; ?></span>
+                    <span><strong><?php esc_html_e('Last 30d:', 'clockwork-renegade'); ?></strong> <?php echo (int) $logStats['last_30d']; ?></span>
+                </div>
+
+                <?php if ($logEntries === []) : ?>
+                    <div style="padding:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; font-size:13px; color:#64748b;">
+                        <?php echo esc_html($logSearch !== '' ? __('No lockout log entries match that filter.', 'clockwork-renegade') : __('No lockouts have been recorded yet.', 'clockwork-renegade')); ?>
+                    </div>
+                <?php else : ?>
+                    <table class="wp-list-table widefat fixed striped" style="border-radius:6px; overflow:hidden;">
+                        <thead>
+                            <tr>
+                                <th style="font-weight:600;"><?php esc_html_e('Date (UTC)', 'clockwork-renegade'); ?></th>
+                                <th style="font-weight:600;"><?php esc_html_e('IP Address', 'clockwork-renegade'); ?></th>
+                                <th style="font-weight:600;"><?php esc_html_e('Username', 'clockwork-renegade'); ?></th>
+                                <th style="font-weight:600; width:95px;"><?php esc_html_e('Gateway', 'clockwork-renegade'); ?></th>
+                                <th style="font-weight:600; width:125px;"><?php esc_html_e('Lockout', 'clockwork-renegade'); ?></th>
+                                <th style="font-weight:600; width:115px;"><?php esc_html_e('Blocked Retries', 'clockwork-renegade'); ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($logEntries as $entry) : ?>
+                                <?php
+                                $lockedAtTs = $entry['locked_at'] !== '' ? strtotime($entry['locked_at'] . ' UTC') : false;
+                                $durationLabel = GatekeeperLockoutLog::formatDuration($entry['duration_seconds']);
+                                $lockoutNum = (int) $entry['lockouts_count'];
+                                ?>
+                                <tr>
+                                    <td><?php echo esc_html($lockedAtTs ? gmdate('Y-m-d H:i:s', $lockedAtTs) : $entry['locked_at']); ?></td>
+                                    <td><code style="font-size:13px;"><?php echo esc_html($entry['ip']); ?></code></td>
+                                    <td><?php echo $entry['username'] !== '' ? '<code>' . esc_html($entry['username']) . '</code>' : '<span style="color:#94a3b8;">—</span>'; ?></td>
+                                    <td><code><?php echo esc_html($entry['gateway']); ?></code></td>
+                                    <td><?php echo esc_html(sprintf('#%d · %s', $lockoutNum, $durationLabel)); ?></td>
+                                    <td><?php echo (int) $entry['blocked_attempts']; ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                    <?php if ($logTotalPages > 1) : ?>
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px; font-size:13px;">
+                            <span style="color:#64748b;"><?php echo esc_html(sprintf(__('Page %1$d of %2$d', 'clockwork-renegade'), $logPage, $logTotalPages)); ?></span>
+                            <div style="display:flex; gap:6px;">
+                                <?php if ($logPage > 1) : ?>
+                                    <a class="button button-small" href="<?php echo esc_url(add_query_arg(array_filter(['page' => self::SLUG, 'tab' => 'gatekeeper', 'log_search' => $logSearch, 'log_page' => $logPage - 1]), admin_url('admin.php'))); ?>"><?php esc_html_e('Previous', 'clockwork-renegade'); ?></a>
+                                <?php endif; ?>
+                                <?php if ($logPage < $logTotalPages) : ?>
+                                    <a class="button button-small" href="<?php echo esc_url(add_query_arg(array_filter(['page' => self::SLUG, 'tab' => 'gatekeeper', 'log_search' => $logSearch, 'log_page' => $logPage + 1]), admin_url('admin.php'))); ?>"><?php esc_html_e('Next', 'clockwork-renegade'); ?></a>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
 
@@ -733,6 +839,27 @@ class AdvancedPage
             'page'         => self::SLUG,
             'tab'          => 'gatekeeper',
             'unlocked_all' => '1',
+        ], admin_url('admin.php')));
+    }
+
+    public static function handleClearGatekeeperLog(): void
+    {
+        if (! current_user_can('manage_options')) {
+            wp_die(esc_html__('Unauthorized', 'clockwork-renegade'), 403);
+        }
+
+        if (! Menu::currentUserIsAgency()) {
+            wp_die(esc_html__('Clearing the lockout log can only be executed by authorized agency administrators.', 'clockwork-renegade'), 403);
+        }
+
+        check_admin_referer('clockwork_gatekeeper_clear_log');
+
+        GatekeeperLockoutLog::clear();
+
+        self::redirectAndExit(add_query_arg([
+            'page'        => self::SLUG,
+            'tab'         => 'gatekeeper',
+            'log_cleared' => '1',
         ], admin_url('admin.php')));
     }
 
